@@ -268,9 +268,6 @@ app.delete('/api/admin/users/:phone', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true, users: db.users });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server Ceklis ART berjalan di http://localhost:${PORT}`);
-});
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server Ceklis ART berjalan di http://0.0.0.0:${PORT}`);
 });
