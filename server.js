@@ -23,14 +23,18 @@ function normalizePhone(phone) {
   return clean;
 }
 
+// Daftar nomor default (selalu dipastikan ada di database)
+const DEFAULT_USERS = [
+  { phone: '087822201153', name: 'Mastor', role: 'admin' },
+  { phone: '085624743291', name: 'Risma', role: 'admin' },
+  { phone: '085722932678', name: 'Mamah', role: 'admin' },
+  { phone: '089658446413', name: 'Art Ririn', role: 'art' }
+];
+
 // Data awal (default) saat aplikasi pertama kali dijalankan
 function createDefaultDB() {
-  const defaultAdmin = normalizePhone(process.env.ADMIN_PHONE || '081234567890');
   return {
-    users: [
-      { phone: defaultAdmin, name: 'Admin (Pemilik Rumah)', role: 'admin' },
-      { phone: '089876543210', name: 'ART Rumah', role: 'art' }
-    ],
+    users: DEFAULT_USERS.map(u => ({ ...u })),
     categories: [
       {
         id: 'harian',
@@ -83,6 +87,29 @@ function createDefaultDB() {
   };
 }
 
+// Pastikan semua nomor default selalu terdaftar di database
+function ensureDefaultUsers(db) {
+  let changed = false;
+  if (!Array.isArray(db.users)) {
+    db.users = [];
+    changed = true;
+  }
+  DEFAULT_USERS.forEach(def => {
+    const existing = db.users.find(u => normalizePhone(u.phone) === def.phone);
+    if (!existing) {
+      db.users.push({ ...def });
+      changed = true;
+    } else {
+      if (existing.name !== def.name || existing.role !== def.role) {
+        existing.name = def.name;
+        existing.role = def.role;
+        changed = true;
+      }
+    }
+  });
+  return changed;
+}
+
 function readDB() {
   if (!fs.existsSync(DB_FILE)) {
     const db = createDefaultDB();
@@ -90,7 +117,11 @@ function readDB() {
     return db;
   }
   try {
-    return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    if (ensureDefaultUsers(db)) {
+      writeDB(db);
+    }
+    return db;
   } catch (e) {
     const db = createDefaultDB();
     writeDB(db);
@@ -102,6 +133,9 @@ function writeDB(db) {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
 }
 
+// Inisialisasi database saat server pertama kali menyala
+readDB();
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -112,7 +146,7 @@ function requireAuth(req, res, next) {
   if (!token || !db.sessions[token]) {
     return res.status(401).json({ error: 'Sesi tidak valid. Silakan login kembali.' });
   }
-  const user = db.users.find(u => u.phone === db.sessions[token].phone);
+  const user = db.users.find(u => normalizePhone(u.phone) === normalizePhone(db.sessions[token].phone));
   if (!user) {
     delete db.sessions[token];
     writeDB(db);
@@ -137,7 +171,7 @@ app.post('/api/login', (req, res) => {
     return res.status(400).json({ error: 'Masukkan nomor HP/WhatsApp yang valid.' });
   }
   const db = readDB();
-  const user = db.users.find(u => u.phone === phone);
+  const user = db.users.find(u => normalizePhone(u.phone) === phone);
   if (!user) {
     return res.status(403).json({ error: 'Nomor ini tidak terdaftar. Hubungi Admin rumah.' });
   }
@@ -248,7 +282,7 @@ app.post('/api/admin/users', requireAuth, requireAdmin, (req, res) => {
     return res.status(400).json({ error: 'Nomor HP tidak valid.' });
   }
   const db = readDB();
-  if (db.users.some(u => u.phone === phone)) {
+  if (db.users.some(u => normalizePhone(u.phone) === phone)) {
     return res.status(400).json({ error: 'Nomor sudah terdaftar.' });
   }
   db.users.push({ phone, name, role });
@@ -259,11 +293,11 @@ app.post('/api/admin/users', requireAuth, requireAdmin, (req, res) => {
 // Hapus nomor HP dari whitelist
 app.delete('/api/admin/users/:phone', requireAuth, requireAdmin, (req, res) => {
   const target = normalizePhone(req.params.phone);
-  if (target === req.user.phone) {
+  if (target === normalizePhone(req.user.phone)) {
     return res.status(400).json({ error: 'Tidak bisa menghapus nomor Anda sendiri.' });
   }
   const db = readDB();
-  db.users = db.users.filter(u => u.phone !== target);
+  db.users = db.users.filter(u => normalizePhone(u.phone) !== target);
   writeDB(db);
   res.json({ ok: true, users: db.users });
 });
