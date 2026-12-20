@@ -56,11 +56,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
         <input id="newUserPhone" type="tel" placeholder="Nomor HP (08xxx)"
           class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
-        <input id="newUserName" type="text" placeholder="Nama (mis: Mbak Siti)"
+        <input id="newUserName" type="text" placeholder="Nama (mis: Onti Ririn)"
           class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
         <div class="flex gap-2">
           <select id="newUserRole" class="border border-slate-400 rounded-lg px-2 py-2 text-sm bg-white">
-            <option value="art">ART</option>
+            <option value="onti">Onti</option>
             <option value="admin">Admin</option>
           </select>
           <button onclick="addUser()"
@@ -74,7 +74,7 @@
   </div>
 
 <script>
-let token = localStorage.getItem('art_token') || '';
+let token = localStorage.getItem('onti_token') || '';
 let currentUser = null;
 let categories = [];
 let users = [];
@@ -103,7 +103,7 @@ async function login() {
       body: JSON.stringify({ phone })
     });
     token = res.token;
-    localStorage.setItem('art_token', token);
+    localStorage.setItem('onti_token', token);
     await loadApp();
   } catch (e) {
     errEl.textContent = e.message;
@@ -113,7 +113,7 @@ async function login() {
 
 async function logout() {
   try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
-  localStorage.removeItem('art_token');
+  localStorage.removeItem('onti_token');
   token = '';
   document.getElementById('appScreen').classList.add('hidden');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -129,7 +129,7 @@ async function loadApp() {
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('userBadge').textContent =
-      `${currentUser.name} (${currentUser.phone}) • ${currentUser.role === 'admin' ? 'ADMIN' : 'ART'}`;
+      `${currentUser.name} (${currentUser.phone}) • ${currentUser.role === 'admin' ? 'ADMIN' : 'ONTI'}`;
 
     const isAdmin = currentUser.role === 'admin';
     document.getElementById('btnResetDaily').classList.toggle('hidden', !isAdmin);
@@ -139,7 +139,7 @@ async function loadApp() {
     renderWarning();
     if (isAdmin) renderUsers();
   } catch (e) {
-    localStorage.removeItem('art_token');
+    localStorage.removeItem('onti_token');
     token = '';
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
@@ -274,7 +274,7 @@ function renderUsers() {
         <span class="font-bold text-slate-900">${u.name}</span>
         <span class="text-slate-600 ml-1">(${u.phone})</span>
         <span class="ml-2 text-xs font-bold px-2 py-0.5 rounded ${u.role === 'admin' ? 'bg-slate-900 text-white' : 'bg-emerald-100 text-emerald-900'}">
-          ${u.role.toUpperCase()}
+          ${u.role === 'admin' ? 'ADMIN' : 'ONTI'}
         </span>
       </div>
       ${u.phone !== currentUser.phone ? `
