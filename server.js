@@ -28,7 +28,7 @@ const DEFAULT_USERS = [
   { phone: '087822201153', name: 'Mastor', role: 'admin' },
   { phone: '085624743291', name: 'Risma', role: 'admin' },
   { phone: '085722932678', name: 'Mamah', role: 'admin' },
-  { phone: '089658446413', name: 'Art Ririn', role: 'art' }
+  { phone: '089658446413', name: 'Onti Ririn', role: 'onti' }
 ];
 
 // Data awal (default) saat aplikasi pertama kali dijalankan
@@ -199,7 +199,7 @@ app.get('/api/data', requireAuth, (req, res) => {
   });
 });
 
-// CENTANG / ISI CATATAN TUGAS (Bisa dilakukan ART & Admin)
+// CENTANG / ISI CATATAN TUGAS (Bisa dilakukan Onti & Admin)
 app.post('/api/task/toggle', requireAuth, (req, res) => {
   const { categoryId, taskId, done, note } = req.body;
   const db = readDB();
@@ -276,8 +276,8 @@ app.post('/api/admin/reset-daily', requireAuth, requireAdmin, (req, res) => {
 // Tambah nomor HP ke daftar whitelist
 app.post('/api/admin/users', requireAuth, requireAdmin, (req, res) => {
   const phone = normalizePhone(req.body.phone);
-  const name = String(req.body.name || 'ART').trim();
-  const role = req.body.role === 'admin' ? 'admin' : 'art';
+  const name = String(req.body.name || 'Onti').trim();
+  const role = req.body.role === 'admin' ? 'admin' : 'onti';
   if (!phone || phone.length < 8) {
     return res.status(400).json({ error: 'Nomor HP tidak valid.' });
   }
@@ -303,5 +303,5 @@ app.delete('/api/admin/users/:phone', requireAuth, requireAdmin, (req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server Ceklis ART berjalan di http://0.0.0.0:${PORT}`);
+  console.log(`Server Ceklis Onti berjalan di http://0.0.0.0:${PORT}`);
 });
