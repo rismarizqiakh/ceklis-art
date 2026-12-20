@@ -25,7 +25,7 @@
   </div>
 
   <!-- APLIKASI UTAMA -->
-  <div id="appScreen" class="hidden max-w-3xl mx-auto p-4 pb-16">
+  <div id="appScreen" class="hidden max-w-4xl mx-auto p-4 pb-16">
     <!-- HEADER -->
     <header class="bg-slate-900 text-white rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow">
       <div>
@@ -35,7 +35,7 @@
       <div class="flex items-center gap-2">
         <button id="btnResetDaily" onclick="resetDaily()"
           class="hidden bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg">
-          Reset Harian
+          Arsipkan & Reset Harian
         </button>
         <button onclick="logout()"
           class="bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs px-3 py-2 rounded-lg">
@@ -47,8 +47,79 @@
     <!-- BANNER PERINGATAN TUGAS BELUM SELESAI -->
     <div id="warningBanner" class="mb-4 rounded-xl p-4 border-2 font-semibold text-sm hidden"></div>
 
+    <!-- RINGKASAN KHUSUS ADMIN: PEKERJAAN BELUM SELESAI -->
+    <section id="adminSummaryPanel" class="hidden mb-6 bg-white border-2 border-amber-500 rounded-2xl p-4 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h2 class="text-base font-bold text-slate-900">📋 Kesimpulan Admin — Pekerjaan Belum Selesai</h2>
+        <span id="todayDateBadge" class="text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-full"></span>
+      </div>
+      <div id="adminSummaryContent" class="text-sm text-slate-800"></div>
+    </section>
+
     <!-- DAFTAR KATEGORI & PEKERJAAN -->
     <div id="categoriesContainer" class="space-y-6"></div>
+
+    <!-- PANEL LAPORAN HARIAN & KONSISTENSI (KHUSUS ADMIN) -->
+    <section id="adminReportPanel" class="hidden mt-8 bg-white border-2 border-slate-800 rounded-2xl p-4 shadow">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">📊 Laporan Harian & Konsistensi (Rentang Tanggal)</h2>
+          <p class="text-xs text-slate-600">Rekap otomatis setiap kegiatan harian Onti seperti absensi.</p>
+        </div>
+        <button onclick="exportReportCSV()"
+          class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-3 py-2 rounded-lg">
+          Download CSV / Excel
+        </button>
+      </div>
+
+      <!-- FILTER RENTANG TANGGAL -->
+      <div class="flex flex-wrap items-end gap-2 mb-4 bg-slate-50 border border-slate-300 rounded-xl p-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Dari Tanggal</label>
+          <input id="reportStart" type="date" class="border border-slate-400 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Sampai Tanggal</label>
+          <input id="reportEnd" type="date" class="border border-slate-400 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+        </div>
+        <button onclick="loadReports()"
+          class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-4 py-1.5 rounded-lg">
+          Tampilkan
+        </button>
+      </div>
+
+      <!-- KARTU STATISTIK KONSISTENSI -->
+      <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+        <div class="bg-slate-100 border border-slate-300 rounded-xl p-3">
+          <p class="text-xs text-slate-600 font-semibold">Total Hari Tercatat</p>
+          <p id="statTotalDays" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3">
+          <p class="text-xs text-emerald-800 font-semibold">Hari Tuntas 100%</p>
+          <p id="statFullDays" class="text-xl font-bold text-emerald-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-blue-50 border border-blue-300 rounded-xl p-3">
+          <p class="text-xs text-blue-800 font-semibold">Rata-rata Konsistensi</p>
+          <p id="statAvgPercent" class="text-xl font-bold text-blue-900 mt-0.5">0%</p>
+        </div>
+      </div>
+
+      <!-- TABEL RIWAYAT HARIAN -->
+      <div class="overflow-x-auto border border-slate-300 rounded-xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="p-2.5 whitespace-nowrap">Tanggal</th>
+              <th class="p-2.5 whitespace-nowrap">Selesai</th>
+              <th class="p-2.5 whitespace-nowrap">Konsistensi</th>
+              <th class="p-2.5">Pekerjaan Belum Dikerjakan</th>
+              <th class="p-2.5 whitespace-nowrap">Update Terakhir</th>
+            </tr>
+          </thead>
+          <tbody id="reportTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- PANEL KELOLA NOMOR HP (KHUSUS ADMIN) -->
     <section id="adminUsersPanel" class="hidden mt-8 bg-white border-2 border-slate-800 rounded-2xl p-4 shadow">
@@ -78,6 +149,8 @@ let token = localStorage.getItem('onti_token') || '';
 let currentUser = null;
 let categories = [];
 let users = [];
+let todayDate = '';
+let lastReportRecords = [];
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
@@ -125,6 +198,7 @@ async function loadApp() {
     currentUser = data.user;
     categories = data.categories;
     users = data.users || [];
+    todayDate = data.today || '';
 
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
@@ -133,17 +207,131 @@ async function loadApp() {
 
     const isAdmin = currentUser.role === 'admin';
     document.getElementById('btnResetDaily').classList.toggle('hidden', !isAdmin);
+    document.getElementById('adminSummaryPanel').classList.toggle('hidden', !isAdmin);
+    document.getElementById('adminReportPanel').classList.toggle('hidden', !isAdmin);
     document.getElementById('adminUsersPanel').classList.toggle('hidden', !isAdmin);
 
     renderCategories();
     renderWarning();
-    if (isAdmin) renderUsers();
+
+    if (isAdmin) {
+      document.getElementById('todayDateBadge').textContent = `Tanggal: ${todayDate}`;
+      renderAdminSummary();
+      renderUsers();
+      // Set default filter 30 hari terakhir jika belum diisi
+      if (!document.getElementById('reportEnd').value && todayDate) {
+        document.getElementById('reportEnd').value = todayDate;
+        const d = new Date(todayDate);
+        d.setDate(d.getDate() - 30);
+        document.getElementById('reportStart').value = d.toISOString().slice(0, 10);
+      }
+      await loadReports();
+    }
   } catch (e) {
     localStorage.removeItem('onti_token');
     token = '';
     document.getElementById('appScreen').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
   }
+}
+
+function renderAdminSummary() {
+  const dailyCat = categories.find(c => c.type === 'harian');
+  const box = document.getElementById('adminSummaryContent');
+  if (!dailyCat || dailyCat.tasks.length === 0) {
+    box.innerHTML = '<p class="text-slate-600">Belum ada daftar pekerjaan harian.</p>';
+    return;
+  }
+  const undone = dailyCat.tasks.filter(t => !t.done);
+  const doneCount = dailyCat.tasks.length - undone.length;
+  const percent = Math.round((doneCount / dailyCat.tasks.length) * 100);
+
+  if (undone.length === 0) {
+    box.innerHTML = `
+      <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl p-3 font-semibold">
+        ✅ Semua pekerjaan harian (${doneCount}/${dailyCat.tasks.length} • 100%) sudah selesai dikerjakan hari ini.
+      </div>`;
+  } else {
+    box.innerHTML = `
+      <p class="mb-2 font-semibold text-slate-900">
+        Progres Harian: <span class="text-amber-700">${doneCount}/${dailyCat.tasks.length} (${percent}%)</span> —
+        Masih ada <span class="text-red-700 font-bold">${undone.length} pekerjaan belum selesai:</span>
+      </p>
+      <ul class="list-disc pl-5 space-y-1 text-red-900 bg-red-50 border border-red-200 rounded-xl p-3">
+        ${undone.map(t => `<li class="font-medium">${t.text}${t.note ? ` <span class="text-xs text-slate-600">(Catatan: ${t.note})</span>` : ''}</li>`).join('')}
+      </ul>`;
+  }
+}
+
+async function loadReports() {
+  const start = document.getElementById('reportStart').value;
+  const end = document.getElementById('reportEnd').value;
+  const params = new URLSearchParams();
+  if (start) params.set('start', start);
+  if (end) params.set('end', end);
+
+  const data = await api('/api/admin/reports?' + params.toString());
+  lastReportRecords = data.records || [];
+
+  document.getElementById('statTotalDays').textContent = data.summary.totalDays;
+  document.getElementById('statFullDays').textContent = data.summary.fullDays;
+  document.getElementById('statAvgPercent').textContent = data.summary.avgPercent + '%';
+
+  const tbody = document.getElementById('reportTableBody');
+  if (lastReportRecords.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-500">Belum ada riwayat laporan pada rentang tanggal ini.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = lastReportRecords.map(r => {
+    const badgeColor = r.percent === 100
+      ? 'bg-emerald-100 text-emerald-900'
+      : r.percent >= 70
+        ? 'bg-amber-100 text-amber-900'
+        : 'bg-red-100 text-red-900';
+    const undoneList = (r.undoneTasks && r.undoneTasks.length > 0)
+      ? r.undoneTasks.map(u => `• ${u.text}`).join('<br>')
+      : '<span class="text-emerald-700 font-bold">Semua selesai</span>';
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5 font-bold whitespace-nowrap">${r.date}</td>
+        <td class="p-2.5 whitespace-nowrap">${r.doneCount}/${r.total}</td>
+        <td class="p-2.5 whitespace-nowrap">
+          <span class="px-2 py-0.5 rounded font-bold ${badgeColor}">${r.percent}%</span>
+        </td>
+        <td class="p-2.5 text-slate-800">${undoneList}</td>
+        <td class="p-2.5 text-slate-600 whitespace-nowrap">${r.lastUpdatedBy || '-'} (${r.lastUpdatedAt || '-'})</td>
+      </tr>`;
+  }).join('');
+}
+
+function exportReportCSV() {
+  if (!lastReportRecords || lastReportRecords.length === 0) {
+    alert('Tidak ada data laporan untuk diunduh.');
+    return;
+  }
+  const rows = [
+    ['Tanggal', 'Selesai', 'Total', 'Persentase (%)', 'Pekerjaan Belum Dikerjakan', 'Update Terakhir']
+  ];
+  lastReportRecords.forEach(r => {
+    const undone = (r.undoneTasks || []).map(u => u.text).join('; ');
+    rows.push([
+      r.date,
+      r.doneCount,
+      r.total,
+      r.percent,
+      `"${undone.replace(/"/g, '""')}"`,
+      `${r.lastUpdatedBy || '-'} ${r.lastUpdatedAt || '-'}`
+    ]);
+  });
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `laporan-ceklis-onti-${document.getElementById('reportStart').value || 'awal'}_sd_${document.getElementById('reportEnd').value || 'akhir'}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function renderWarning() {
@@ -231,6 +419,9 @@ async function saveNote(categoryId, taskId, note) {
     method: 'POST',
     body: JSON.stringify({ categoryId, taskId, note })
   });
+  if (currentUser.role === 'admin') {
+    await loadReports();
+  }
 }
 
 async function addTask(categoryId) {
@@ -262,7 +453,7 @@ async function deleteCategory(id, name) {
 }
 
 async function resetDaily() {
-  if (!confirm('Reset semua centang pekerjaan harian?')) return;
+  if (!confirm('Arsipkan progres hari ini ke Laporan Harian lalu reset semua centang harian?')) return;
   await api('/api/admin/reset-daily', { method: 'POST' });
   await loadApp();
 }
