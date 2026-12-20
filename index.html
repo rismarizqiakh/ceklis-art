@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ceklis Pekerjaan ART</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen font-sans">
+
+  <!-- HALAMAN LOGIN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-300 shadow-lg rounded-2xl p-6 w-full max-w-sm">
+      <h1 class="text-2xl font-bold text-slate-900 mb-1">Ceklis Pekerjaan ART</h1>
+      <p class="text-sm text-slate-600 mb-5">Masuk menggunakan nomor HP/WhatsApp yang terdaftar.</p>
+      <label class="block text-sm font-semibold text-slate-800 mb-1">Nomor HP / WhatsApp</label>
+      <input id="loginPhone" type="tel" placeholder="Contoh: 081234567890"
+        class="w-full border border-slate-400 rounded-lg px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 mb-3" />
+      <p id="loginError" class="text-sm text-red-700 font-medium mb-3 hidden"></p>
+      <button onclick="login()"
+        class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-lg transition">
+        Masuk
+      </button>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appScreen" class="hidden max-w-3xl mx-auto p-4 pb-16">
+    <!-- HEADER -->
+    <header class="bg-slate-900 text-white rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow">
+      <div>
+        <h1 class="text-xl font-bold">Ceklis Pekerjaan ART</h1>
+        <p id="userBadge" class="text-xs text-slate-300 mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnResetDaily" onclick="resetDaily()"
+          class="hidden bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg">
+          Reset Harian
+        </button>
+        <button onclick="logout()"
+          class="bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs px-3 py-2 rounded-lg">
+          Keluar
+        </button>
+      </div>
+    </header>
+
+    <!-- BANNER PERINGATAN TUGAS BELUM SELESAI -->
+    <div id="warningBanner" class="mb-4 rounded-xl p-4 border-2 font-semibold text-sm hidden"></div>
+
+    <!-- DAFTAR KATEGORI & PEKERJAAN -->
+    <div id="categoriesContainer" class="space-y-6"></div>
+
+    <!-- PANEL KELOLA NOMOR HP (KHUSUS ADMIN) -->
+    <section id="adminUsersPanel" class="hidden mt-8 bg-white border-2 border-slate-800 rounded-2xl p-4 shadow">
+      <h2 class="text-lg font-bold text-slate-900 mb-3">Kelola Nomor Terdaftar (Login Whitelist)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+        <input id="newUserPhone" type="tel" placeholder="Nomor HP (08xxx)"
+          class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
+        <input id="newUserName" type="text" placeholder="Nama (mis: Mbak Siti)"
+          class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
+        <div class="flex gap-2">
+          <select id="newUserRole" class="border border-slate-400 rounded-lg px-2 py-2 text-sm bg-white">
+            <option value="art">ART</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button onclick="addUser()"
+            class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm px-4 py-2 rounded-lg whitespace-nowrap">
+            Tambah
+          </button>
+        </div>
+      </div>
+      <div id="usersList" class="divide-y divide-slate-200 text-sm"></div>
+    </section>
+  </div>
+
+<script>
+let token = localStorage.getItem('art_token') || '';
+let currentUser = null;
+let categories = [];
+let users = [];
+
+async function api(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan');
+  return data;
+}
+
+async function login() {
+  const phone = document.getElementById('loginPhone').value.trim();
+  const errEl = document.getElementById('loginError');
+  errEl.classList.add('hidden');
+  try {
+    const res = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ phone })
+    });
+    token = res.token;
+    localStorage.setItem('art_token', token);
+    await loadApp();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+async function logout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
+  localStorage.removeItem('art_token');
+  token = '';
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+
+async function loadApp() {
+  try {
+    const data = await api('/api/data');
+    currentUser = data.user;
+    categories = data.categories;
+    users = data.users || [];
+
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('appScreen').classList.remove('hidden');
+    document.getElementById('userBadge').textContent =
+      `${currentUser.name} (${currentUser.phone}) • ${currentUser.role === 'admin' ? 'ADMIN' : 'ART'}`;
+
+    const isAdmin = currentUser.role === 'admin';
+    document.getElementById('btnResetDaily').classList.toggle('hidden', !isAdmin);
+    document.getElementById('adminUsersPanel').classList.toggle('hidden', !isAdmin);
+
+    renderCategories();
+    renderWarning();
+    if (isAdmin) renderUsers();
+  } catch (e) {
+    localStorage.removeItem('art_token');
+    token = '';
+    document.getElementById('appScreen').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+  }
+}
+
+function renderWarning() {
+  const banner = document.getElementById('warningBanner');
+  const dailyCat = categories.find(c => c.type === 'harian');
+  if (!dailyCat || dailyCat.tasks.length === 0) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const undone = dailyCat.tasks.filter(t => !t.done);
+  banner.classList.remove('hidden');
+  if (undone.length > 0) {
+    banner.className = 'mb-4 rounded-xl p-4 border-2 border-red-600 bg-red-50 text-red-900 font-semibold text-sm';
+    banner.innerHTML = `⚠️ Peringatan: Masih ada <strong>${undone.length} pekerjaan harian</strong> yang belum selesai!`;
+  } else {
+    banner.className = 'mb-4 rounded-xl p-4 border-2 border-emerald-600 bg-emerald-50 text-emerald-900 font-semibold text-sm';
+    banner.innerHTML = `✅ Semua pekerjaan harian sudah selesai!`;
+  }
+}
+
+function renderCategories() {
+  const isAdmin = currentUser.role === 'admin';
+  const container = document.getElementById('categoriesContainer');
+  container.innerHTML = categories.map(cat => `
+    <section class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+        <h2 class="text-lg font-bold text-slate-900">${cat.name}</h2>
+        ${isAdmin ? `
+          <button onclick="deleteCategory('${cat.id}', '${cat.name}')"
+            class="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded-lg">
+            Hapus Kategori
+          </button>` : ''}
+      </div>
+
+      <div class="space-y-2.5">
+        ${cat.tasks.map(task => `
+          <div class="p-3 rounded-xl border ${task.done ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-300'}">
+            <div class="flex items-start justify-between gap-2">
+              <label class="flex items-start gap-3 cursor-pointer flex-1">
+                <input type="checkbox" ${task.done ? 'checked' : ''}
+                  onchange="toggleTask('${cat.id}', '${task.id}', this.checked)"
+                  class="mt-1 w-5 h-5 accent-emerald-700" />
+                <span class="text-sm font-semibold ${task.done ? 'line-through text-slate-500' : 'text-slate-900'}">
+                  ${task.text}
+                </span>
+              </label>
+              ${isAdmin ? `
+                <div class="flex gap-1.5">
+                  <button onclick="editTask('${cat.id}', '${task.id}', '${task.text.replace(/'/g, "\\'")}')"
+                    class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold px-2 py-1 rounded">Edit</button>
+                  <button onclick="deleteTask('${cat.id}', '${task.id}')"
+                    class="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2 py-1 rounded">Hapus</button>
+                </div>` : ''}
+            </div>
+            <input type="text" value="${task.note || ''}" placeholder="Catatan / kendala (opsional)..."
+              onchange="saveNote('${cat.id}', '${task.id}', this.value)"
+              class="mt-2 w-full text-xs border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-slate-800" />
+          </div>
+        `).join('')}
+      </div>
+
+      ${isAdmin ? `
+        <div class="mt-3 flex gap-2">
+          <input id="add_${cat.id}" type="text" placeholder="Tambah pekerjaan baru..."
+            class="flex-1 border border-slate-400 rounded-lg px-3 py-1.5 text-sm" />
+          <button onclick="addTask('${cat.id}')"
+            class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-1.5 rounded-lg">
+            + Tambah
+          </button>
+        </div>` : ''}
+    </section>
+  `).join('');
+}
+
+async function toggleTask(categoryId, taskId, done) {
+  await api('/api/task/toggle', {
+    method: 'POST',
+    body: JSON.stringify({ categoryId, taskId, done })
+  });
+  await loadApp();
+}
+
+async function saveNote(categoryId, taskId, note) {
+  await api('/api/task/toggle', {
+    method: 'POST',
+    body: JSON.stringify({ categoryId, taskId, note })
+  });
+}
+
+async function addTask(categoryId) {
+  const input = document.getElementById('add_' + categoryId);
+  const text = input.value.trim();
+  if (!text) return;
+  await api('/api/admin/task', { method: 'POST', body: JSON.stringify({ categoryId, text }) });
+  input.value = '';
+  await loadApp();
+}
+
+async function editTask(categoryId, taskId, oldText) {
+  const text = prompt('Ubah nama pekerjaan:', oldText);
+  if (!text || text.trim() === oldText) return;
+  await api('/api/admin/task', { method: 'PUT', body: JSON.stringify({ categoryId, taskId, text }) });
+  await loadApp();
+}
+
+async function deleteTask(categoryId, taskId) {
+  if (!confirm('Hapus pekerjaan ini?')) return;
+  await api('/api/admin/task', { method: 'DELETE', body: JSON.stringify({ categoryId, taskId }) });
+  await loadApp();
+}
+
+async function deleteCategory(id, name) {
+  if (!confirm(`Hapus kategori "${name}" beserta semua isinya?`)) return;
+  await api('/api/admin/category/' + id, { method: 'DELETE' });
+  await loadApp();
+}
+
+async function resetDaily() {
+  if (!confirm('Reset semua centang pekerjaan harian?')) return;
+  await api('/api/admin/reset-daily', { method: 'POST' });
+  await loadApp();
+}
+
+function renderUsers() {
+  document.getElementById('usersList').innerHTML = users.map(u => `
+    <div class="py-2 flex items-center justify-between">
+      <div>
+        <span class="font-bold text-slate-900">${u.name}</span>
+        <span class="text-slate-600 ml-1">(${u.phone})</span>
+        <span class="ml-2 text-xs font-bold px-2 py-0.5 rounded ${u.role === 'admin' ? 'bg-slate-900 text-white' : 'bg-emerald-100 text-emerald-900'}">
+          ${u.role.toUpperCase()}
+        </span>
+      </div>
+      ${u.phone !== currentUser.phone ? `
+        <button onclick="deleteUser('${u.phone}')" class="text-xs text-red-700 font-bold hover:underline">Hapus</button>` : ''}
+    </div>
+  `).join('');
+}
+
+async function addUser() {
+  const phone = document.getElementById('newUserPhone').value.trim();
+  const name = document.getElementById('newUserName').value.trim();
+  const role = document.getElementById('newUserRole').value;
+  try {
+    await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ phone, name, role }) });
+    document.getElementById('newUserPhone').value = '';
+    document.getElementById('newUserName').value = '';
+    await loadApp();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function deleteUser(phone) {
+  if (!confirm(`Cabut akses login untuk nomor ${phone}?`)) return;
+  await api('/api/admin/users/' + phone, { method: 'DELETE' });
+  await loadApp();
+}
+
+if (token) loadApp();
+</script>
+</body>
+</html>
