@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 80;
 
 // Folder data persisten (arahkan Volume Docker/Easypanel ke /app/data)
 const DATA_DIR = path.join(__dirname, 'data');
