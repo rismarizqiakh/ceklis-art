@@ -14,6 +14,15 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+// Helper tanggal hari ini (WIB / Asia/Jakarta -> YYYY-MM-DD)
+function getTodayWIB() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
+
+function getNowTimeWIB() {
+  return new Date().toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+}
+
 // Normalisasi nomor HP (contoh: +62 812-3456 -> 08123456)
 function normalizePhone(phone) {
   let clean = String(phone || '').replace(/\D/g, '');
@@ -83,15 +92,20 @@ function createDefaultDB() {
         ]
       }
     ],
+    history: {},
     sessions: {}
   };
 }
 
-// Pastikan semua nomor default selalu terdaftar di database
-function ensureDefaultUsers(db) {
+// Pastikan semua nomor default & struktur history selalu ada
+function ensureDefaults(db) {
   let changed = false;
   if (!Array.isArray(db.users)) {
     db.users = [];
+    changed = true;
+  }
+  if (!db.history || typeof db.history !== 'object') {
+    db.history = {};
     changed = true;
   }
   DEFAULT_USERS.forEach(def => {
@@ -99,15 +113,45 @@ function ensureDefaultUsers(db) {
     if (!existing) {
       db.users.push({ ...def });
       changed = true;
-    } else {
-      if (existing.name !== def.name || existing.role !== def.role) {
-        existing.name = def.name;
-        existing.role = def.role;
-        changed = true;
-      }
+    } else if (existing.name !== def.name || existing.role !== def.role) {
+      existing.name = def.name;
+      existing.role = def.role;
+      changed = true;
     }
   });
   return changed;
+}
+
+// Simpan snapshot laporan harian ke db.history[YYYY-MM-DD]
+function recordDailySnapshot(db, dateStr, actorName) {
+  const dailyCat = db.categories.find(c => c.type === 'harian');
+  if (!dailyCat) return;
+
+  const total = dailyCat.tasks.length;
+  const doneTasks = dailyCat.tasks.filter(t => t.done).map(t => ({
+    id: t.id,
+    text: t.text,
+    note: t.note || ''
+  }));
+  const undoneTasks = dailyCat.tasks.filter(t => !t.done).map(t => ({
+    id: t.id,
+    text: t.text,
+    note: t.note || ''
+  }));
+  const doneCount = doneTasks.length;
+  const percent = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+  db.history[dateStr] = {
+    date: dateStr,
+    total,
+    doneCount,
+    undoneCount: undoneTasks.length,
+    percent,
+    doneTasks,
+    undoneTasks,
+    lastUpdatedBy: actorName || db.history[dateStr]?.lastUpdatedBy || 'Sistem',
+    lastUpdatedAt: getNowTimeWIB()
+  };
 }
 
 function readDB() {
@@ -118,7 +162,7 @@ function readDB() {
   }
   try {
     const db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    if (ensureDefaultUsers(db)) {
+    if (ensureDefaults(db)) {
       writeDB(db);
     }
     return db;
@@ -193,6 +237,7 @@ app.post('/api/logout', requireAuth, (req, res) => {
 app.get('/api/data', requireAuth, (req, res) => {
   const db = readDB();
   res.json({
+    today: getTodayWIB(),
     user: req.user,
     categories: db.categories,
     users: req.user.role === 'admin' ? db.users : []
@@ -210,8 +255,49 @@ app.post('/api/task/toggle', requireAuth, (req, res) => {
 
   if (typeof done === 'boolean') task.done = done;
   if (typeof note === 'string') task.note = note;
+
+  // Otomatis simpan snapshot ke riwayat harian jika kategori harian berubah
+  if (cat.type === 'harian') {
+    recordDailySnapshot(db, getTodayWIB(), req.user.name);
+  }
+
   writeDB(db);
   res.json({ ok: true, task });
+});
+
+// --- FITUR LAPORAN & RIWAYAT (KHUSUS ADMIN) ---
+app.get('/api/admin/reports', requireAuth, requireAdmin, (req, res) => {
+  const db = readDB();
+  const today = getTodayWIB();
+
+  // Pastikan data hari ini selalu ter-update saat admin membuka laporan
+  recordDailySnapshot(db, today, db.history[today]?.lastUpdatedBy || 'Sistem');
+  writeDB(db);
+
+  const start = req.query.start || '';
+  const end = req.query.end || '';
+
+  let records = Object.values(db.history || {});
+  if (start) records = records.filter(r => r.date >= start);
+  if (end) records = records.filter(r => r.date <= end);
+
+  // Urutkan dari tanggal terbaru ke terlama
+  records.sort((a, b) => b.date.localeCompare(a.date));
+
+  const totalDays = records.length;
+  const fullDays = records.filter(r => r.total > 0 && r.doneCount === r.total).length;
+  const avgPercent = totalDays > 0
+    ? Math.round(records.reduce((sum, r) => sum + (r.percent || 0), 0) / totalDays)
+    : 0;
+
+  res.json({
+    summary: {
+      totalDays,
+      fullDays,
+      avgPercent
+    },
+    records
+  });
 });
 
 // --- FITUR KHUSUS ADMIN ---
@@ -225,6 +311,9 @@ app.post('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
   if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
   const newTask = { id: 't_' + Date.now(), text: text.trim(), done: false, note: '' };
   cat.tasks.push(newTask);
+  if (cat.type === 'harian') {
+    recordDailySnapshot(db, getTodayWIB(), req.user.name);
+  }
   writeDB(db);
   res.json({ ok: true, task: newTask });
 });
@@ -238,6 +327,9 @@ app.put('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
   const task = cat.tasks.find(t => t.id === taskId);
   if (!task) return res.status(404).json({ error: 'Tugas tidak ditemukan.' });
   task.text = String(text || '').trim() || task.text;
+  if (cat.type === 'harian') {
+    recordDailySnapshot(db, getTodayWIB(), req.user.name);
+  }
   writeDB(db);
   res.json({ ok: true });
 });
@@ -249,6 +341,9 @@ app.delete('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
   const cat = db.categories.find(c => c.id === categoryId);
   if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
   cat.tasks = cat.tasks.filter(t => t.id !== taskId);
+  if (cat.type === 'harian') {
+    recordDailySnapshot(db, getTodayWIB(), req.user.name);
+  }
   writeDB(db);
   res.json({ ok: true });
 });
@@ -261,9 +356,12 @@ app.delete('/api/admin/category/:id', requireAuth, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// Reset semua centang kategori harian
+// Reset semua centang kategori harian (simpan dulu arsip hari ini sebelum di-reset)
 app.post('/api/admin/reset-daily', requireAuth, requireAdmin, (req, res) => {
   const db = readDB();
+  const today = getTodayWIB();
+  recordDailySnapshot(db, today, req.user.name);
+
   db.categories.forEach(cat => {
     if (cat.type === 'harian') {
       cat.tasks.forEach(t => { t.done = false; t.note = ''; });
