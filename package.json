@@ -1,0 +1,12 @@
+{
+  "name": "ceklis-art",
+  "version": "1.0.0",
+  "description": "Sistem Ceklis Pekerjaan ART Online dengan Login Whitelist",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
