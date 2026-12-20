@@ -1,0 +1,273 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Folder data persisten (arahkan Volume Docker/Easypanel ke /app/data)
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'art_db.json');
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+// Normalisasi nomor HP (contoh: +62 812-3456 -> 08123456)
+function normalizePhone(phone) {
+  let clean = String(phone || '').replace(/\D/g, '');
+  if (clean.startsWith('62')) {
+    clean = '0' + clean.slice(2);
+  }
+  return clean;
+}
+
+// Data awal (default) saat aplikasi pertama kali dijalankan
+function createDefaultDB() {
+  const defaultAdmin = normalizePhone(process.env.ADMIN_PHONE || '085624743291');
+  return {
+    users: [
+      { phone: defaultAdmin, name: 'Admin (Pemilik Rumah)', role: 'admin' },
+      { phone: '089876543210', name: 'ART Rumah', role: 'art' }
+    ],
+    categories: [
+      {
+        id: 'harian',
+        name: 'Pekerjaan Harian',
+        type: 'harian',
+        tasks: [
+          { id: 'h1', text: 'Ambil pakaian basah di kamar mandi untuk dijemur', done: false, note: '' },
+          { id: 'h2', text: 'Jemur pakaian', done: false, note: '' },
+          { id: 'h3', text: 'Setrika baju', done: false, note: '' },
+          { id: 'h4', text: 'Sapu dan pel lantai (1 lantai)', done: false, note: '' },
+          { id: 'h5', text: 'Sapu halaman & siram tanaman', done: false, note: '' },
+          { id: 'h6', text: 'Memasak menu harian & cuci alat masak', done: false, note: '' },
+          { id: 'h7', text: 'Cuci piring & lap meja makan/kompor', done: false, note: '' },
+          { id: 'h8', text: 'Buang sampah dapur ke luar', done: false, note: '' },
+          { id: 'h9', text: 'Angkat jemuran sore & lipat pakaian', done: false, note: '' }
+        ]
+      },
+      {
+        id: 'mingguan',
+        name: 'Pekerjaan Mingguan',
+        type: 'mingguan',
+        tasks: [
+          { id: 'm1', text: 'Rabu: Cuci & sikat kamar mandi', done: false, note: '' },
+          { id: 'm2', text: 'Sabtu: Cuci & sikat kamar mandi', done: false, note: '' },
+          { id: 'm3', text: 'Bersihkan kipas angin, ventilasi & sarang laba-laba', done: false, note: '' },
+          { id: 'm4', text: 'Ganti sprei, sarung bantal & cuci keset', done: false, note: '' },
+          { id: 'm5', text: 'Lap kaca jendela & pagar halaman', done: false, note: '' }
+        ]
+      },
+      {
+        id: 'bulanan',
+        name: 'Pekerjaan Bulanan',
+        type: 'bulanan',
+        tasks: [
+          { id: 'b1', text: 'Bersihkan bagian dalam kulkas & freezer', done: false, note: '' },
+          { id: 'b2', text: 'Cuci gorden / tirai rumah', done: false, note: '' },
+          { id: 'b3', text: 'Cek & lapor stok kebutuhan rumah (sabun, gas, beras)', done: false, note: '' }
+        ]
+      },
+      {
+        id: 'tambahan',
+        name: 'Tambahan / Opsional',
+        type: 'tambahan',
+        tasks: [
+          { id: 't1', text: 'Contoh: Bantu terima paket kurir', done: false, note: '' }
+        ]
+      }
+    ],
+    sessions: {}
+  };
+}
+
+function readDB() {
+  if (!fs.existsSync(DB_FILE)) {
+    const db = createDefaultDB();
+    writeDB(db);
+    return db;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  } catch (e) {
+    const db = createDefaultDB();
+    writeDB(db);
+    return db;
+  }
+}
+
+function writeDB(db) {
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+}
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Middleware cek login
+function requireAuth(req, res, next) {
+  const token = req.headers['authorization']?.replace('Bearer ', '');
+  const db = readDB();
+  if (!token || !db.sessions[token]) {
+    return res.status(401).json({ error: 'Sesi tidak valid. Silakan login kembali.' });
+  }
+  const user = db.users.find(u => u.phone === db.sessions[token].phone);
+  if (!user) {
+    delete db.sessions[token];
+    writeDB(db);
+    return res.status(401).json({ error: 'Nomor Anda tidak terdaftar atau telah dihapus.' });
+  }
+  req.user = user;
+  req.token = token;
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Akses ditolak. Hanya Admin yang dapat melakukan tindakan ini.' });
+  }
+  next();
+}
+
+// LOGIN hanya untuk nomor terdaftar
+app.post('/api/login', (req, res) => {
+  const phone = normalizePhone(req.body.phone);
+  if (!phone) {
+    return res.status(400).json({ error: 'Masukkan nomor HP/WhatsApp yang valid.' });
+  }
+  const db = readDB();
+  const user = db.users.find(u => u.phone === phone);
+  if (!user) {
+    return res.status(403).json({ error: 'Nomor ini tidak terdaftar. Hubungi Admin rumah.' });
+  }
+  const token = crypto.randomBytes(24).toString('hex');
+  db.sessions[token] = { phone: user.phone, loginAt: new Date().toISOString() };
+  writeDB(db);
+  res.json({ token, user });
+});
+
+// LOGOUT
+app.post('/api/logout', requireAuth, (req, res) => {
+  const db = readDB();
+  delete db.sessions[req.token];
+  writeDB(db);
+  res.json({ ok: true });
+});
+
+// AMBIL DATA CEKLIS
+app.get('/api/data', requireAuth, (req, res) => {
+  const db = readDB();
+  res.json({
+    user: req.user,
+    categories: db.categories,
+    users: req.user.role === 'admin' ? db.users : []
+  });
+});
+
+// CENTANG / ISI CATATAN TUGAS (Bisa dilakukan ART & Admin)
+app.post('/api/task/toggle', requireAuth, (req, res) => {
+  const { categoryId, taskId, done, note } = req.body;
+  const db = readDB();
+  const cat = db.categories.find(c => c.id === categoryId);
+  if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+  const task = cat.tasks.find(t => t.id === taskId);
+  if (!task) return res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+
+  if (typeof done === 'boolean') task.done = done;
+  if (typeof note === 'string') task.note = note;
+  writeDB(db);
+  res.json({ ok: true, task });
+});
+
+// --- FITUR KHUSUS ADMIN ---
+
+// Tambah tugas baru
+app.post('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
+  const { categoryId, text } = req.body;
+  if (!text || !text.trim()) return res.status(400).json({ error: 'Nama pekerjaan wajib diisi.' });
+  const db = readDB();
+  const cat = db.categories.find(c => c.id === categoryId);
+  if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+  const newTask = { id: 't_' + Date.now(), text: text.trim(), done: false, note: '' };
+  cat.tasks.push(newTask);
+  writeDB(db);
+  res.json({ ok: true, task: newTask });
+});
+
+// Edit tugas
+app.put('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
+  const { categoryId, taskId, text } = req.body;
+  const db = readDB();
+  const cat = db.categories.find(c => c.id === categoryId);
+  if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+  const task = cat.tasks.find(t => t.id === taskId);
+  if (!task) return res.status(404).json({ error: 'Tugas tidak ditemukan.' });
+  task.text = String(text || '').trim() || task.text;
+  writeDB(db);
+  res.json({ ok: true });
+});
+
+// Hapus tugas
+app.delete('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
+  const { categoryId, taskId } = req.body;
+  const db = readDB();
+  const cat = db.categories.find(c => c.id === categoryId);
+  if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+  cat.tasks = cat.tasks.filter(t => t.id !== taskId);
+  writeDB(db);
+  res.json({ ok: true });
+});
+
+// Hapus kategori
+app.delete('/api/admin/category/:id', requireAuth, requireAdmin, (req, res) => {
+  const db = readDB();
+  db.categories = db.categories.filter(c => c.id !== req.params.id);
+  writeDB(db);
+  res.json({ ok: true });
+});
+
+// Reset semua centang kategori harian
+app.post('/api/admin/reset-daily', requireAuth, requireAdmin, (req, res) => {
+  const db = readDB();
+  db.categories.forEach(cat => {
+    if (cat.type === 'harian') {
+      cat.tasks.forEach(t => { t.done = false; t.note = ''; });
+    }
+  });
+  writeDB(db);
+  res.json({ ok: true });
+});
+
+// Tambah nomor HP ke daftar whitelist
+app.post('/api/admin/users', requireAuth, requireAdmin, (req, res) => {
+  const phone = normalizePhone(req.body.phone);
+  const name = String(req.body.name || 'ART').trim();
+  const role = req.body.role === 'admin' ? 'admin' : 'art';
+  if (!phone || phone.length < 8) {
+    return res.status(400).json({ error: 'Nomor HP tidak valid.' });
+  }
+  const db = readDB();
+  if (db.users.some(u => u.phone === phone)) {
+    return res.status(400).json({ error: 'Nomor sudah terdaftar.' });
+  }
+  db.users.push({ phone, name, role });
+  writeDB(db);
+  res.json({ ok: true, users: db.users });
+});
+
+// Hapus nomor HP dari whitelist
+app.delete('/api/admin/users/:phone', requireAuth, requireAdmin, (req, res) => {
+  const target = normalizePhone(req.params.phone);
+  if (target === req.user.phone) {
+    return res.status(400).json({ error: 'Tidak bisa menghapus nomor Anda sendiri.' });
+  }
+  const db = readDB();
+  db.users = db.users.filter(u => u.phone !== target);
+  writeDB(db);
+  res.json({ ok: true, users: db.users });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server Ceklis ART berjalan di http://localhost:${PORT}`);
+});
