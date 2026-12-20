@@ -25,7 +25,7 @@ function normalizePhone(phone) {
 
 // Data awal (default) saat aplikasi pertama kali dijalankan
 function createDefaultDB() {
-  const defaultAdmin = normalizePhone(process.env.ADMIN_PHONE || '085624743291');
+  const defaultAdmin = normalizePhone(process.env.ADMIN_PHONE || '081234567890');
   return {
     users: [
       { phone: defaultAdmin, name: 'Admin (Pemilik Rumah)', role: 'admin' },
