@@ -14,6 +14,24 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+// Helper jam & tanggal WIB (Asia/Jakarta)
+function getNowTimeWIB() {
+  return new Date().toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).replace('.', ':') + ' WIB';
+}
+
+function getTodayDateWIB() {
+  return new Date().toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
 // Normalisasi nomor HP (contoh: +62 812-3456 -> 08123456)
 function normalizePhone(phone) {
   let clean = String(phone || '').replace(/\D/g, '');
@@ -41,15 +59,15 @@ function createDefaultDB() {
         name: 'Pekerjaan Harian',
         type: 'harian',
         tasks: [
-          { id: 'h1', text: 'Ambil pakaian basah di kamar mandi untuk dijemur', done: false, note: '' },
-          { id: 'h2', text: 'Jemur pakaian', done: false, note: '' },
-          { id: 'h3', text: 'Setrika baju', done: false, note: '' },
-          { id: 'h4', text: 'Sapu dan pel lantai (1 lantai)', done: false, note: '' },
-          { id: 'h5', text: 'Sapu halaman & siram tanaman', done: false, note: '' },
-          { id: 'h6', text: 'Memasak menu harian & cuci alat masak', done: false, note: '' },
-          { id: 'h7', text: 'Cuci piring & lap meja makan/kompor', done: false, note: '' },
-          { id: 'h8', text: 'Buang sampah dapur ke luar', done: false, note: '' },
-          { id: 'h9', text: 'Angkat jemuran sore & lipat pakaian', done: false, note: '' }
+          { id: 'h1', text: 'Ambil pakaian basah di kamar mandi untuk dijemur', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h2', text: 'Jemur pakaian', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h3', text: 'Setrika baju', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h4', text: 'Sapu dan pel lantai (1 lantai)', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h5', text: 'Sapu halaman & siram tanaman', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h6', text: 'Memasak menu harian & cuci alat masak', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h7', text: 'Cuci piring & lap meja makan/kompor', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h8', text: 'Buang sampah dapur ke luar', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'h9', text: 'Angkat jemuran sore & lipat pakaian', done: false, note: '', completedAt: null, completedBy: null }
         ]
       },
       {
@@ -57,11 +75,11 @@ function createDefaultDB() {
         name: 'Pekerjaan Mingguan',
         type: 'mingguan',
         tasks: [
-          { id: 'm1', text: 'Rabu: Cuci & sikat kamar mandi', done: false, note: '' },
-          { id: 'm2', text: 'Sabtu: Cuci & sikat kamar mandi', done: false, note: '' },
-          { id: 'm3', text: 'Bersihkan kipas angin, ventilasi & sarang laba-laba', done: false, note: '' },
-          { id: 'm4', text: 'Ganti sprei, sarung bantal & cuci keset', done: false, note: '' },
-          { id: 'm5', text: 'Lap kaca jendela & pagar halaman', done: false, note: '' }
+          { id: 'm1', text: 'Rabu: Cuci & sikat kamar mandi', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'm2', text: 'Sabtu: Cuci & sikat kamar mandi', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'm3', text: 'Bersihkan kipas angin, ventilasi & sarang laba-laba', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'm4', text: 'Ganti sprei, sarung bantal & cuci keset', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'm5', text: 'Lap kaca jendela & pagar halaman', done: false, note: '', completedAt: null, completedBy: null }
         ]
       },
       {
@@ -69,9 +87,9 @@ function createDefaultDB() {
         name: 'Pekerjaan Bulanan',
         type: 'bulanan',
         tasks: [
-          { id: 'b1', text: 'Bersihkan bagian dalam kulkas & freezer', done: false, note: '' },
-          { id: 'b2', text: 'Cuci gorden / tirai rumah', done: false, note: '' },
-          { id: 'b3', text: 'Cek & lapor stok kebutuhan rumah (sabun, gas, beras)', done: false, note: '' }
+          { id: 'b1', text: 'Bersihkan bagian dalam kulkas & freezer', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'b2', text: 'Cuci gorden / tirai rumah', done: false, note: '', completedAt: null, completedBy: null },
+          { id: 'b3', text: 'Cek & lapor stok kebutuhan rumah (sabun, gas, beras)', done: false, note: '', completedAt: null, completedBy: null }
         ]
       },
       {
@@ -79,7 +97,7 @@ function createDefaultDB() {
         name: 'Tambahan / Opsional',
         type: 'tambahan',
         tasks: [
-          { id: 't1', text: 'Contoh: Bantu terima paket kurir', done: false, note: '' }
+          { id: 't1', text: 'Contoh: Bantu terima paket kurir', done: false, note: '', completedAt: null, completedBy: null }
         ]
       }
     ],
@@ -199,7 +217,7 @@ app.get('/api/data', requireAuth, (req, res) => {
   });
 });
 
-// CENTANG / ISI CATATAN TUGAS (Bisa dilakukan Onti & Admin)
+// CENTANG / ISI CATATAN TUGAS + REKAM JAM SELESAI
 app.post('/api/task/toggle', requireAuth, (req, res) => {
   const { categoryId, taskId, done, note } = req.body;
   const db = readDB();
@@ -208,8 +226,21 @@ app.post('/api/task/toggle', requireAuth, (req, res) => {
   const task = cat.tasks.find(t => t.id === taskId);
   if (!task) return res.status(404).json({ error: 'Tugas tidak ditemukan.' });
 
-  if (typeof done === 'boolean') task.done = done;
-  if (typeof note === 'string') task.note = note;
+  if (typeof done === 'boolean') {
+    task.done = done;
+    if (done) {
+      task.completedAt = getNowTimeWIB();
+      task.completedDate = getTodayDateWIB();
+      task.completedBy = req.user.name;
+    } else {
+      task.completedAt = null;
+      task.completedDate = null;
+      task.completedBy = null;
+    }
+  }
+  if (typeof note === 'string') {
+    task.note = note;
+  }
   writeDB(db);
   res.json({ ok: true, task });
 });
@@ -223,7 +254,15 @@ app.post('/api/admin/task', requireAuth, requireAdmin, (req, res) => {
   const db = readDB();
   const cat = db.categories.find(c => c.id === categoryId);
   if (!cat) return res.status(404).json({ error: 'Kategori tidak ditemukan.' });
-  const newTask = { id: 't_' + Date.now(), text: text.trim(), done: false, note: '' };
+  const newTask = {
+    id: 't_' + Date.now(),
+    text: text.trim(),
+    done: false,
+    note: '',
+    completedAt: null,
+    completedDate: null,
+    completedBy: null
+  };
   cat.tasks.push(newTask);
   writeDB(db);
   res.json({ ok: true, task: newTask });
@@ -266,7 +305,13 @@ app.post('/api/admin/reset-daily', requireAuth, requireAdmin, (req, res) => {
   const db = readDB();
   db.categories.forEach(cat => {
     if (cat.type === 'harian') {
-      cat.tasks.forEach(t => { t.done = false; t.note = ''; });
+      cat.tasks.forEach(t => {
+        t.done = false;
+        t.note = '';
+        t.completedAt = null;
+        t.completedDate = null;
+        t.completedBy = null;
+      });
     }
   });
   writeDB(db);
