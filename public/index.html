@@ -25,11 +25,12 @@
   </div>
 
   <!-- APLIKASI UTAMA -->
-  <div id="appScreen" class="hidden max-w-3xl mx-auto p-4 pb-16">
+  <div id="appScreen" class="hidden max-w-4xl mx-auto p-4 pb-16">
     <!-- HEADER -->
     <header class="bg-slate-900 text-white rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow">
       <div>
         <h1 class="text-xl font-bold">Ceklis Pekerjaan Onti</h1>
+        <p id="headerDate" class="text-xs font-semibold text-amber-300 mt-0.5"></p>
         <p id="userBadge" class="text-xs text-slate-300 mt-0.5"></p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -48,33 +49,96 @@
       </div>
     </header>
 
-    <!-- BANNER PERINGATAN TUGAS BELUM SELESAI -->
-    <div id="warningBanner" class="mb-4 rounded-xl p-4 border-2 font-semibold text-sm hidden"></div>
+    <!-- NAVIGASI TAB KHUSUS ADMIN -->
+    <div id="adminTabs" class="hidden flex gap-2 mb-4">
+      <button id="tabBtnSummary" onclick="switchAdminTab('summary')"
+        class="flex-1 bg-slate-900 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition">
+        📊 Ringkasan & Kesimpulan
+      </button>
+      <button id="tabBtnManage" onclick="switchAdminTab('manage')"
+        class="flex-1 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 font-bold text-sm py-2.5 rounded-xl shadow-sm transition">
+        ⚙️ Kelola Tugas & Nomor
+      </button>
+    </div>
 
-    <!-- DAFTAR KATEGORI & PEKERJAAN -->
-    <div id="categoriesContainer" class="space-y-6"></div>
-
-    <!-- PANEL KELOLA NOMOR HP (KHUSUS ADMIN) -->
-    <section id="adminUsersPanel" class="hidden mt-8 bg-white border-2 border-slate-800 rounded-2xl p-4 shadow">
-      <h2 class="text-lg font-bold text-slate-900 mb-3">Kelola Nomor Terdaftar (Login Whitelist)</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
-        <input id="newUserPhone" type="tel" placeholder="Nomor HP (08xxx)"
-          class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
-        <input id="newUserName" type="text" placeholder="Nama (mis: Onti Ririn)"
-          class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
-        <div class="flex gap-2">
-          <select id="newUserRole" class="border border-slate-400 rounded-lg px-2 py-2 text-sm bg-white">
-            <option value="onti">Onti</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button onclick="addUser()"
-            class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm px-4 py-2 rounded-lg whitespace-nowrap">
-            Tambah
-          </button>
+    <!-- ===== TAMPILAN KHUSUS ADMIN: KESIMPULAN ===== -->
+    <div id="adminSummaryView" class="hidden space-y-5">
+      <!-- KARTU STATISTIK -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Total Tugas Harian</p>
+          <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 shadow-sm">
+          <p class="text-xs font-semibold text-emerald-800">Sudah Selesai</p>
+          <p id="statDone" class="text-2xl font-bold text-emerald-900 mt-1">0</p>
+        </div>
+        <div class="bg-red-50 border border-red-300 rounded-2xl p-4 shadow-sm">
+          <p class="text-xs font-semibold text-red-800">Belum Selesai</p>
+          <p id="statUndone" class="text-2xl font-bold text-red-900 mt-1">0</p>
+        </div>
+        <div class="bg-blue-50 border border-blue-300 rounded-2xl p-4 shadow-sm">
+          <p class="text-xs font-semibold text-blue-800">Progres Hari Ini</p>
+          <p id="statPercent" class="text-2xl font-bold text-blue-900 mt-1">0%</p>
         </div>
       </div>
-      <div id="usersList" class="divide-y divide-slate-200 text-sm"></div>
-    </section>
+
+      <!-- KESIMPULAN TUGAS BELUM SELESAI -->
+      <section class="bg-white border-2 border-red-500 rounded-2xl p-4 shadow-sm">
+        <h2 class="text-base font-bold text-red-900 mb-2">⚠️ Kesimpulan — Pekerjaan Harian Belum Selesai</h2>
+        <div id="summaryUndoneList" class="text-sm text-slate-800"></div>
+      </section>
+
+      <!-- TABEL RINCIAN PEKERJAAN SELESAI (DENGAN JAM) -->
+      <section class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-3">✅ Rincian Pekerjaan Sudah Selesai</h2>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-2.5 whitespace-nowrap">Kategori</th>
+                <th class="p-2.5">Pekerjaan</th>
+                <th class="p-2.5 whitespace-nowrap">Jam Selesai</th>
+                <th class="p-2.5 whitespace-nowrap">Oleh</th>
+                <th class="p-2.5">Catatan</th>
+              </tr>
+            </thead>
+            <tbody id="summaryDoneTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== TAMPILAN CEKLIS (UNTUK ONTI & TAB KELOLA ADMIN) ===== -->
+    <div id="checklistView">
+      <!-- BANNER PERINGATAN TUGAS BELUM SELESAI -->
+      <div id="warningBanner" class="mb-4 rounded-xl p-4 border-2 font-semibold text-sm hidden"></div>
+
+      <!-- DAFTAR KATEGORI & PEKERJAAN -->
+      <div id="categoriesContainer" class="space-y-6"></div>
+
+      <!-- PANEL KELOLA NOMOR HP (KHUSUS ADMIN) -->
+      <section id="adminUsersPanel" class="hidden mt-8 bg-white border-2 border-slate-800 rounded-2xl p-4 shadow">
+        <h2 class="text-lg font-bold text-slate-900 mb-3">Kelola Nomor Terdaftar (Login Whitelist)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+          <input id="newUserPhone" type="tel" placeholder="Nomor HP (08xxx)"
+            class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
+          <input id="newUserName" type="text" placeholder="Nama (mis: Onti Ririn)"
+            class="border border-slate-400 rounded-lg px-3 py-2 text-sm" />
+          <div class="flex gap-2">
+            <select id="newUserRole" class="border border-slate-400 rounded-lg px-2 py-2 text-sm bg-white">
+              <option value="onti">Onti</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button onclick="addUser()"
+              class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm px-4 py-2 rounded-lg whitespace-nowrap">
+              Tambah
+            </button>
+          </div>
+        </div>
+        <div id="usersList" class="divide-y divide-slate-200 text-sm"></div>
+      </section>
+    </div>
   </div>
 
 <script>
@@ -82,6 +146,7 @@ let token = localStorage.getItem('onti_token') || '';
 let currentUser = null;
 let categories = [];
 let users = [];
+let activeAdminTab = 'summary';
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
@@ -123,6 +188,20 @@ async function logout() {
   document.getElementById('loginScreen').classList.remove('hidden');
 }
 
+function switchAdminTab(tab) {
+  activeAdminTab = tab;
+  const isSummary = tab === 'summary';
+  document.getElementById('adminSummaryView').classList.toggle('hidden', !isSummary);
+  document.getElementById('checklistView').classList.toggle('hidden', isSummary);
+
+  document.getElementById('tabBtnSummary').className = isSummary
+    ? 'flex-1 bg-slate-900 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition'
+    : 'flex-1 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 font-bold text-sm py-2.5 rounded-xl shadow-sm transition';
+  document.getElementById('tabBtnManage').className = !isSummary
+    ? 'flex-1 bg-slate-900 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition'
+    : 'flex-1 bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 font-bold text-sm py-2.5 rounded-xl shadow-sm transition';
+}
+
 async function loadApp() {
   try {
     const data = await api('/api/data');
@@ -132,17 +211,36 @@ async function loadApp() {
 
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
+
+    const now = new Date();
+    document.getElementById('headerDate').textContent = '📅 ' + now.toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
     document.getElementById('userBadge').textContent =
-      `${currentUser.name} (${currentUser.phone}) • ${currentUser.role === 'admin' ? 'ADMIN' : 'ONTI'}`;
+      `${currentUser.name} (${currentUser.phone}) •${currentUser.role === 'admin' ? 'ADMIN' : 'ONTI'}`;
 
     const isAdmin = currentUser.role === 'admin';
     document.getElementById('btnDownloadCSV').classList.toggle('hidden', !isAdmin);
     document.getElementById('btnResetDaily').classList.toggle('hidden', !isAdmin);
+    document.getElementById('adminTabs').classList.toggle('hidden', !isAdmin);
     document.getElementById('adminUsersPanel').classList.toggle('hidden', !isAdmin);
 
     renderCategories();
     renderWarning();
-    if (isAdmin) renderUsers();
+
+    if (isAdmin) {
+      renderAdminSummary();
+      renderUsers();
+      switchAdminTab(activeAdminTab);
+    } else {
+      document.getElementById('adminSummaryView').classList.add('hidden');
+      document.getElementById('checklistView').classList.remove('hidden');
+    }
   } catch (e) {
     localStorage.removeItem('onti_token');
     token = '';
@@ -151,35 +249,62 @@ async function loadApp() {
   }
 }
 
-function downloadReportCSV() {
-  const esc = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
-  const rows = [
-    ['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Dikerjakan Oleh', 'Catatan']
-  ];
+function renderAdminSummary() {
+  const dailyCat = categories.find(c => c.type === 'harian');
+  const dailyTasks = dailyCat ? dailyCat.tasks : [];
+  const total = dailyTasks.length;
+  const doneDaily = dailyTasks.filter(t => t.done);
+  const undoneDaily = dailyTasks.filter(t => !t.done);
+  const percent = total > 0 ? Math.round((doneDaily.length / total) * 100) : 0;
 
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent = doneDaily.length;
+  document.getElementById('statUndone').textContent = undoneDaily.length;
+  document.getElementById('statPercent').textContent = percent + '%';
+
+  const undoneBox = document.getElementById('summaryUndoneList');
+  if (total === 0) {
+    undoneBox.innerHTML = '<p class="text-slate-500">Belum ada daftar pekerjaan harian.</p>';
+  } else if (undoneDaily.length === 0) {
+    undoneBox.innerHTML = `
+      <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl p-3 font-semibold">
+        ✅ Semua pekerjaan harian (${doneDaily.length}/${total}) sudah tuntas 100%!
+      </div>`;
+  } else {
+    undoneBox.innerHTML = `
+      <ul class="list-disc pl-5 space-y-1 text-red-900">
+        ${undoneDaily.map(t => `<li class="font-medium">${t.text}${t.note ? ` <span class="text-xs text-slate-600">(Catatan: ${t.note})</span>` : ''}</li>`).join('')}
+      </ul>`;
+  }
+
+  // Kumpulkan semua tugas yang sudah selesai dari semua kategori
+  const allDone = [];
   categories.forEach(cat => {
     cat.tasks.forEach(task => {
-      rows.push([
-        esc(cat.name),
-        esc(task.text),
-        esc(task.done ? 'Selesai' : 'Belum Selesai'),
-        esc(task.done ? (task.completedAt || '-') : '-'),
-        esc(task.done ? (task.completedDate || '-') : '-'),
-        esc(task.done ? (task.completedBy || '-') : '-'),
-        esc(task.note || '')
-      ]);
+      if (task.done) {
+        allDone.push({ category: cat.name, ...task });
+      }
     });
   });
 
-  // Tambah BOM UTF-8 agar karakter dan kolom rapi saat dibuka di Microsoft Excel
-  const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const tbody = document.getElementById('summaryDoneTableBody');
+  if (allDone.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-500">Belum ada pekerjaan yang selesai dicentang.</td></tr>`;
+  } else {
+    tbody.innerHTML = allDone.map(t => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-2.5 font-semibold text-slate-600 whitespace-nowrap">${t.category}</td>
+        <td class="p-2.5 font-bold text-slate-900">${t.text}</td>
+        <td class="p-2.5 font-semibold text-emerald-800 whitespace-nowrap">${t.completedAt || '-'}</td>
+        <td class="p-2.5 text-slate-700 whitespace-nowrap">${t.completedBy || '-'}</td>
+        <td class="p-2.5 text-slate-600">${t.note || '-'}</td>
+      </tr>
+    `).join('');
+  }
+}
 
-  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  a.href = url;
-  a.download = `laporan-ceklis-onti-${todayStr}.csv`;
+function downloadReportCSV() {
+  const esc = (val) => `"${String(val \vert{}\vert{} '').replace(/"/g, '""')}"`; const rows = [ ['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Dikerjakan Oleh', 'Catatan'] ];  categories.forEach(cat => { cat.tasks.forEach(task => { rows.push([ esc(cat.name), esc(task.text), esc(task.done ? 'Selesai' : 'Belum Selesai'), esc(task.done ? (task.completedAt \vert{}\vert{} '-') : '-'), esc(task.done ? (task.completedDate \vert{}\vert{} '-') : '-'), esc(task.done ? (task.completedBy \vert{}\vert{} '-') : '-'), esc(task.note \vert{}\vert{} '') ]); }); });  const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n'); const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); a.href = url; a.download = `laporan-ceklis-onti-${todayStr}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -208,149 +333,3 @@ function renderCategories() {
   const isAdmin = currentUser.role === 'admin';
   const container = document.getElementById('categoriesContainer');
   container.innerHTML = categories.map(cat => `
-    <section class="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
-        <h2 class="text-lg font-bold text-slate-900">${cat.name}</h2>
-        ${isAdmin ? `
-          <button onclick="deleteCategory('${cat.id}', '${cat.name}')"
-            class="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded-lg">
-            Hapus Kategori
-          </button>` : ''}
-      </div>
-
-      <div class="space-y-2.5">
-        ${cat.tasks.map(task => `
-          <div class="p-3 rounded-xl border ${task.done ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-300'}">
-            <div class="flex items-start justify-between gap-2">
-              <label class="flex items-start gap-3 cursor-pointer flex-1">
-                <input type="checkbox" ${task.done ? 'checked' : ''}
-                  onchange="toggleTask('${cat.id}', '${task.id}', this.checked)"
-                  class="mt-1 w-5 h-5 accent-emerald-700" />
-                <div class="flex-1">
-                  <span class="text-sm font-semibold ${task.done ? 'line-through text-slate-500' : 'text-slate-900'}">
-                    ${task.text}
-                  </span>
-                  ${task.done && task.completedAt ? `
-                    <div class="mt-1 text-xs font-semibold text-emerald-800">
-                      🕒 Selesai pukul ${task.completedAt}${task.completedBy ? ` • oleh ${task.completedBy}` : ''}
-                    </div>
-                  ` : ''}
-                </div>
-              </label>
-              ${isAdmin ? `
-                <div class="flex gap-1.5">
-                  <button onclick="editTask('${cat.id}', '${task.id}', '${task.text.replace(/'/g, "\\'")}')"
-                    class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold px-2 py-1 rounded">Edit</button>
-                  <button onclick="deleteTask('${cat.id}', '${task.id}')"
-                    class="text-xs bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2 py-1 rounded">Hapus</button>
-                </div>` : ''}
-            </div>
-            <input type="text" value="${task.note || ''}" placeholder="Catatan / kendala (opsional)..."
-              onchange="saveNote('${cat.id}', '${task.id}', this.value)"
-              class="mt-2 w-full text-xs border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-slate-800" />
-          </div>
-        `).join('')}
-      </div>
-
-      ${isAdmin ? `
-        <div class="mt-3 flex gap-2">
-          <input id="add_${cat.id}" type="text" placeholder="Tambah pekerjaan baru..."
-            class="flex-1 border border-slate-400 rounded-lg px-3 py-1.5 text-sm" />
-          <button onclick="addTask('${cat.id}')"
-            class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-1.5 rounded-lg">
-            + Tambah
-          </button>
-        </div>` : ''}
-    </section>
-  `).join('');
-}
-
-async function toggleTask(categoryId, taskId, done) {
-  await api('/api/task/toggle', {
-    method: 'POST',
-    body: JSON.stringify({ categoryId, taskId, done })
-  });
-  await loadApp();
-}
-
-async function saveNote(categoryId, taskId, note) {
-  await api('/api/task/toggle', {
-    method: 'POST',
-    body: JSON.stringify({ categoryId, taskId, note })
-  });
-}
-
-async function addTask(categoryId) {
-  const input = document.getElementById('add_' + categoryId);
-  const text = input.value.trim();
-  if (!text) return;
-  await api('/api/admin/task', { method: 'POST', body: JSON.stringify({ categoryId, text }) });
-  input.value = '';
-  await loadApp();
-}
-
-async function editTask(categoryId, taskId, oldText) {
-  const text = prompt('Ubah nama pekerjaan:', oldText);
-  if (!text || text.trim() === oldText) return;
-  await api('/api/admin/task', { method: 'PUT', body: JSON.stringify({ categoryId, taskId, text }) });
-  await loadApp();
-}
-
-async function deleteTask(categoryId, taskId) {
-  if (!confirm('Hapus pekerjaan ini?')) return;
-  await api('/api/admin/task', { method: 'DELETE', body: JSON.stringify({ categoryId, taskId }) });
-  await loadApp();
-}
-
-async function deleteCategory(id, name) {
-  if (!confirm(`Hapus kategori "${name}" beserta semua isinya?`)) return;
-  await api('/api/admin/category/' + id, { method: 'DELETE' });
-  await loadApp();
-}
-
-async function resetDaily() {
-  if (!confirm('Reset semua centang pekerjaan harian?')) return;
-  await api('/api/admin/reset-daily', { method: 'POST' });
-  await loadApp();
-}
-
-function renderUsers() {
-  document.getElementById('usersList').innerHTML = users.map(u => `
-    <div class="py-2 flex items-center justify-between">
-      <div>
-        <span class="font-bold text-slate-900">${u.name}</span>
-        <span class="text-slate-600 ml-1">(${u.phone})</span>
-        <span class="ml-2 text-xs font-bold px-2 py-0.5 rounded ${u.role === 'admin' ? 'bg-slate-900 text-white' : 'bg-emerald-100 text-emerald-900'}">
-          ${u.role === 'admin' ? 'ADMIN' : 'ONTI'}
-        </span>
-      </div>
-      ${u.phone !== currentUser.phone ? `
-        <button onclick="deleteUser('${u.phone}')" class="text-xs text-red-700 font-bold hover:underline">Hapus</button>` : ''}
-    </div>
-  `).join('');
-}
-
-async function addUser() {
-  const phone = document.getElementById('newUserPhone').value.trim();
-  const name = document.getElementById('newUserName').value.trim();
-  const role = document.getElementById('newUserRole').value;
-  try {
-    await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ phone, name, role }) });
-    document.getElementById('newUserPhone').value = '';
-    document.getElementById('newUserName').value = '';
-    await loadApp();
-  } catch (e) {
-    alert(e.message);
-  }
-}
-
-async function deleteUser(phone) {
-  if (!confirm(`Cabut akses login untuk nomor ${phone}?`)) return;
-  await api('/api/admin/users/' + phone, { method: 'DELETE' });
-  await loadApp();
-}
-
-if (token) loadApp();
-</script>
-</body>
-</html>
