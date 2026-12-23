@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ceklis Pekerjaan Onti</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Library Export Excel (.xlsx) & PDF (.pdf) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen font-sans">
 
@@ -34,9 +38,17 @@
         <p id="userBadge" class="text-xs text-slate-300 mt-0.5"></p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="btnDownloadCSV" onclick="downloadReportCSV()"
+        <button id="btnDownloadExcel" onclick="downloadReportExcel()"
           class="hidden bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-lg">
-          Download Laporan (CSV)
+          Excel (.xlsx)
+        </button>
+        <button id="btnDownloadPDF" onclick="downloadReportPDF()"
+          class="hidden bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-3 py-2 rounded-lg">
+          PDF (.pdf)
+        </button>
+        <button id="btnDownloadCSV" onclick="downloadReportCSV()"
+          class="hidden bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3 py-2 rounded-lg">
+          CSV
         </button>
         <button id="btnResetDaily" onclick="resetDaily()"
           class="hidden bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg">
@@ -225,6 +237,8 @@ async function loadApp() {
       `${currentUser.name} (${currentUser.phone}) • ${currentUser.role === 'admin' ? 'ADMIN' : 'ONTI'}`;
 
     const isAdmin = currentUser.role === 'admin';
+    document.getElementById('btnDownloadExcel').classList.toggle('hidden', !isAdmin);
+    document.getElementById('btnDownloadPDF').classList.toggle('hidden', !isAdmin);
     document.getElementById('btnDownloadCSV').classList.toggle('hidden', !isAdmin);
     document.getElementById('btnResetDaily').classList.toggle('hidden', !isAdmin);
     document.getElementById('adminTabs').classList.toggle('hidden', !isAdmin);
@@ -302,33 +316,109 @@ function renderAdminSummary() {
   }
 }
 
-function downloadReportCSV() {
-  const esc = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
-  const rows = [
-    ['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Dikerjakan Oleh', 'Catatan']
-  ];
-
+// Helper mengambil baris data laporan yang sama untuk Excel, PDF, & CSV
+function getReportRows() {
+  const rows = [];
   categories.forEach(cat => {
     cat.tasks.forEach(task => {
       rows.push([
-        esc(cat.name),
-        esc(task.text),
-        esc(task.done ? 'Selesai' : 'Belum Selesai'),
-        esc(task.done ? (task.completedAt || '-') : '-'),
-        esc(task.done ? (task.completedDate || '-') : '-'),
-        esc(task.done ? (task.completedBy || '-') : '-'),
-        esc(task.note || '')
+        cat.name,
+        task.text,
+        task.done ? 'Selesai' : 'Belum Selesai',
+        task.done ? (task.completedAt || '-') : '-',
+        task.done ? (task.completedDate || '-') : '-',
+        task.done ? (task.completedBy || '-') : '-',
+        task.note || ''
       ]);
     });
   });
+  return rows;
+}
 
-  const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+function getTodayFileDate() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
+
+function downloadReportExcel() {
+  if (typeof XLSX === 'undefined') {
+    alert('Library Excel belum selesai dimuat. Pastikan ada koneksi internet lalu refresh halaman.');
+    return;
+  }
+  const headers = ['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Dikerjakan Oleh', 'Catatan'];
+  const data = [headers, ...getReportRows()];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [
+    { wch: 22 }, { wch: 42 }, { wch: 15 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 30 }
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Laporan Ceklis');
+  XLSX.writeFile(wb, `laporan-ceklis-onti-${getTodayFileDate()}.xlsx`);
+}
+
+function downloadReportPDF() {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert('Library PDF belum selesai dimuat. Pastikan ada koneksi internet lalu refresh halaman.');
+    return;
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const dateLabel = new Date().toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const dailyCat = categories.find(c => c.type === 'harian');
+  const dailyTasks = dailyCat ? dailyCat.tasks : [];
+  const total = dailyTasks.length;
+  const doneCount = dailyTasks.filter(t => t.done).length;
+  const undoneCount = total - doneCount;
+  const percent = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+  doc.setFontSize(16);
+  doc.text('Laporan Ceklis Pekerjaan Onti', 14, 15);
+  doc.setFontSize(10);
+  doc.setTextColor(80);
+  doc.text(`Tanggal: ${dateLabel}`, 14, 22);
+  doc.text(`Ringkasan Harian: ${doneCount}/${total} Selesai (${percent}%)  |  Belum Selesai: ${undoneCount} Tugas`, 14, 28);
+
+  doc.autoTable({
+    startY: 34,
+    head: [['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Oleh', 'Catatan']],
+    body: getReportRows(),
+    styles: { fontSize: 8.5, cellPadding: 2.5 },
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    didParseCell: function (data) {
+      if (data.section === 'body' && data.column.index === 2) {
+        if (data.cell.raw === 'Selesai') {
+          data.cell.styles.textColor = [6, 95, 70];
+          data.cell.styles.fontStyle = 'bold';
+        } else {
+          data.cell.styles.textColor = [153, 27, 27];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    }
+  });
+
+  doc.save(`laporan-ceklis-onti-${getTodayFileDate()}.pdf`);
+}
+
+function downloadReportCSV() {
+  const esc = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+  const headers = ['Kategori', 'Pekerjaan', 'Status', 'Jam Selesai', 'Tanggal', 'Dikerjakan Oleh', 'Catatan'];
+  const rows = [headers, ...getReportRows()].map(r => r.map(esc).join(','));
+
+  const csvContent = '\uFEFF' + rows.join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   a.href = url;
-  a.download = `laporan-ceklis-onti-${todayStr}.csv`;
+  a.download = `laporan-ceklis-onti-${getTodayFileDate()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
